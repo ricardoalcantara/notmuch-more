@@ -76,6 +76,7 @@ read the same file with `env_file:`.
 | `MAILVIEW_ORIGIN`   | (from Host)| the app's URL, e.g. `http://192.168.1.10:8090`. Requests for any other Host get 400 (blocks DNS rebinding). Also used in the mail frame's CSP and `cid:` URLs. Recommended. |
 | `MAILVIEW_HOSTS`    | unset      | without `MAILVIEW_ORIGIN`: extra host names to accept, comma-separated. IP literals and `localhost` are always accepted |
 | `MAILVIEW_ACCOUNT_TAGS` | unset  | tags that mark the account a mail came from, comma-separated (e.g. `work,personal`): shown under Accounts and as coloured pills |
+| `MAILVIEW_SYNC_DIR` | unset | a writable directory shared with the host; enables the **Sync** button (see [Sync button](#sync-button)) |
 | `MAILVIEW_USER` / `MAILVIEW_PASSWORD` | unset | optional basic auth. Set both or neither (the app refuses to start with only one) |
 | `TZ`                | UTC        | time zone for dates (tzdata is built in), e.g. `Europe/Lisbon` |
 
@@ -162,11 +163,60 @@ compose file (mode 600), referenced by `env_file`. Keep it out of the build
 context and out of git (`.dockerignore` and `.gitignore` already exclude
 `.env`).
 
+## Sync button
+
+notmuch-more never changes your mail, and it can't start your sync job:
+the container has no Docker socket and runs nothing but notmuch. Instead
+the **Sync** button leaves a note for the host, which runs the sync it
+already has.
+
+1. You click **Sync**. The app writes `request` into `MAILVIEW_SYNC_DIR`
+   (at most once every 10 seconds, and only from its own pages).
+2. A systemd path unit on the host sees the file and starts your mail-sync
+   service: the same one your timer runs, so two syncs never overlap. A
+   click during a sync is kept and runs right after it.
+3. A drop-in on that service deletes `request` when the sync starts and
+   writes `status` (`started=`, `finished=`, `result=`) when it ends.
+4. The page checks `/sync/status` every 2 seconds and reloads once a sync
+   that started after your click has finished. The button's tooltip shows
+   the last sync ("Synced 4 min ago", "Last sync failed, 2 h ago").
+
+Set it up on the host (adjust the paths and the service name):
+
+```sh
+mkdir -p /var/lib/notmuch-more/sync
+chown 1000:1000 /var/lib/notmuch-more/sync     # the container's user writes the request
+install -m 755 contrib/systemd/notmuch-more-sync-status /usr/local/libexec/
+mkdir -p /etc/systemd/system/mail-sync.service.d
+cp contrib/systemd/notmuch-more-sync.conf /etc/systemd/system/mail-sync.service.d/
+cp contrib/systemd/notmuch-more-sync.path /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now notmuch-more-sync.path
+```
+
+and give the container that one directory, read-write (the mail stays
+read-only):
+
+```yaml
+    environment:
+      MAILVIEW_SYNC_DIR: /sync
+    volumes:
+      - ./mail:/mail:ro
+      - /var/lib/notmuch-more/sync:/sync
+```
+
+Without systemd, anything that watches `request`, deletes it, syncs, and
+writes `status` the same way works. Without `MAILVIEW_SYNC_DIR` there is
+no button.
+
 ## Security model
 
 - **Read-only.** `/mail` is mounted `:ro`. The container runs `read_only`, with
   `tmpfs /tmp`, `cap_drop: ALL`, `no-new-privileges` and uid 1000. The app only
   runs `notmuch search|show|count`. Your sync job (`notmuch new`) stays the only writer of the index.
+- **Sync button.** The app's only write is one small file in
+  `MAILVIEW_SYNC_DIR`, after a POST that must come from its own origin.
+  The host decides what runs; the app never starts a process except
+  notmuch.
 - **Child environment.** notmuch runs with a minimal environment: only
   `NOTMUCH_*` variables are passed on, never credentials such as
   `MAILVIEW_PASSWORD`.

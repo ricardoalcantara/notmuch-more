@@ -6,6 +6,7 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -35,6 +36,7 @@ type pageData struct {
 	BackHref   string
 	Error      string
 	Status     int
+	Sync       syncView
 }
 
 type rowView struct {
@@ -118,7 +120,11 @@ func (s *Server) basePage(r *http.Request) *pageData {
 	if c, err := r.Cookie("theme"); err == nil && c.Value == "light" {
 		light = true
 	}
-	return &pageData{Light: light, CSS: s.static.url("app.css"), JS: s.static.url("app.js"), Favicon: s.static.url("favicon.svg"), Status: http.StatusOK}
+	sv := s.syncInfo()
+	q := r.URL.Query()
+	q.Del("partial")
+	sv.Back = (&url.URL{Path: r.URL.Path, RawQuery: q.Encode()}).String()
+	return &pageData{Light: light, CSS: s.static.url("app.css"), JS: s.static.url("app.js"), Favicon: s.static.url("favicon.svg"), Status: http.StatusOK, Sync: sv}
 }
 
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {

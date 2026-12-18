@@ -20,6 +20,8 @@ func (s *Server) routes() error {
 	s.handle("GET /part/{msg}/{part}", kindDownload, s.handlePart)
 	s.handle("GET /view/{msg}/{part}", kindDownload, s.handleView)
 	s.handle("GET /raw/{msg}", kindDownload, s.handleRaw)
+	s.handle("POST /sync", kindPage, s.handleSyncPost)
+	s.handle("GET /sync/status", kindPage, s.handleSyncStatus)
 	s.handle("GET /static/", kindStatic, func(w http.ResponseWriter, r *http.Request) { st.handler().ServeHTTP(w, r) })
 	return nil
 }

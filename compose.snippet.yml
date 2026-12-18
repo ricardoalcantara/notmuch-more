@@ -17,12 +17,15 @@ services:
       TZ: UTC
       # Only this Host is accepted (blocks DNS rebinding); also used in CSP.
       MAILVIEW_ORIGIN: http://YOUR_LAN_IP:8090
+      # MAILVIEW_SYNC_DIR: /sync   # Sync button; see README "Sync button"
     env_file:
       - path: ./notmuch-more.env   # optional MAILVIEW_USER / MAILVIEW_PASSWORD
         required: false
     ports: ["YOUR_LAN_IP:8090:8080"]   # LAN only
     networks: [web]
-    volumes: ["./mail:/mail:ro"]       # Maildir root containing .notmuch
+    volumes:
+      - ./mail:/mail:ro                # Maildir root containing .notmuch
+      # - /var/lib/notmuch-more/sync:/sync   # Sync button only
 
 networks:
   web: {}

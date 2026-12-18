@@ -1,0 +1,18 @@
+# Starts your mail sync when notmuch-more's Sync button writes a request.
+# Install: copy to /etc/systemd/system/, set the two values below, then
+#   systemctl daemon-reload && systemctl enable --now notmuch-more-sync.path
+#
+# While the sync runs, a new click leaves a new request file; systemd checks
+# again when the sync ends and runs it once more, so the click is never lost
+# and two syncs never overlap.
+[Unit]
+Description=Run the mail sync when notmuch-more asks for one
+
+[Path]
+# The host directory mounted into the container as MAILVIEW_SYNC_DIR.
+PathExists=/var/lib/notmuch-more/sync/request
+# The service that syncs and indexes your mail (the one your timer runs).
+Unit=mail-sync.service
+
+[Install]
+WantedBy=paths.target

@@ -32,6 +32,9 @@ type Config struct {
 	AccountTags []string
 	User        string // optional basic auth
 	Password    string
+	// SyncDir enables the Sync button: the app writes a request file there
+	// and reads the host's status file (see sync.go). Empty: no button.
+	SyncDir string
 }
 
 // LoadConfig reads MAILVIEW_* environment variables.
@@ -51,7 +54,18 @@ func LoadConfig() Config {
 		AccountTags: splitList(os.Getenv("MAILVIEW_ACCOUNT_TAGS")),
 		User:        os.Getenv("MAILVIEW_USER"),
 		Password:    os.Getenv("MAILVIEW_PASSWORD"),
+		SyncDir:     absDir(os.Getenv("MAILVIEW_SYNC_DIR")),
 	}
+}
+
+func absDir(p string) string {
+	if p == "" {
+		return ""
+	}
+	if abs, err := filepath.Abs(p); err == nil {
+		return abs
+	}
+	return p
 }
 
 // absIfPath makes a relative path absolute (notmuch runs with "/" as its
@@ -85,6 +99,7 @@ type Server struct {
 	tmpl   *template.Template
 	static *staticFiles
 	side   sidebarCache
+	sync   syncState
 	// sha256 of credentials, compared in constant time
 	userHash, passHash [32]byte
 }

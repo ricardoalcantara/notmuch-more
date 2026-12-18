@@ -1,0 +1,27 @@
+#!/bin/sh
+# Host side of notmuch-more's Sync button. Your mail-sync service calls it
+# (see notmuch-more-sync.conf) so the web page knows when a sync starts and
+# ends.
+#   start: take the request (delete it), record the start time
+#   stop:  record the end time and systemd's $SERVICE_RESULT
+# usage: notmuch-more-sync-status start|stop SYNC_DIR
+set -eu
+cmd=$1 dir=$2
+st=$dir/status
+get() { sed -n "s/^$1=//p" "$st" 2>/dev/null | head -n 1; }
+put() {
+	umask 022
+	printf 'started=%s\nfinished=%s\nresult=%s\n' "$1" "$2" "$3" >"$st.tmp"
+	mv -f "$st.tmp" "$st"
+}
+case $cmd in
+start)
+	rm -f "$dir/request"
+	put "$(date +%s)" "$(get finished)" "$(get result)"
+	;;
+stop) put "$(get started)" "$(date +%s)" "${SERVICE_RESULT:-unknown}" ;;
+*)
+	echo "usage: $0 start|stop SYNC_DIR" >&2
+	exit 2
+	;;
+esac

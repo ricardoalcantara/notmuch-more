@@ -1,4 +1,4 @@
-// notmuch-more: keyboard shortcuts, theme toggle, row clicks, "Older" load-more.
+// notmuch-more: keyboard shortcuts, theme toggle, row clicks, "Older" load-more, Sync.
 // Everything works without this file; it only adds convenience.
 (() => {
   "use strict";
@@ -62,6 +62,74 @@
       case "t": toggleTheme(); break;
     }
   });
+
+  // Sync: ask the server's host to fetch mail now (POST /sync), wait for a
+  // sync that starts after the click to finish, then reload. Done when the
+  // request was taken (pending false) and a newer sync has finished; this
+  // compares the host's own timestamps, so clocks need not agree.
+  const syncBtn = $("#sync");
+  if (syncBtn) {
+    const KEY = "notmuch-more.sync";
+    const label = (text, busy) => {
+      syncBtn.title = text;
+      syncBtn.setAttribute("aria-label", text);
+      syncBtn.classList.toggle("syncing", busy);
+    };
+    const getStatus = async () => {
+      const res = await fetch("/sync/status", { credentials: "same-origin", cache: "no-store" });
+      if (!res.ok) throw new Error(String(res.status));
+      return res.json();
+    };
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    let waiting = false;
+
+    async function waitFor(prevStarted) {
+      waiting = true;
+      label("Sync requested…", true);
+      const t0 = Date.now();
+      while (Date.now() - t0 < 15 * 60 * 1000) {
+        await sleep(2000);
+        let st;
+        try { st = await getStatus(); } catch { continue; }
+        const running = st.started > st.finished;
+        if (!st.pending && st.started > prevStarted && !running) {
+          sessionStorage.removeItem(KEY);
+          location.reload();
+          return;
+        }
+        if (st.pending && !running && Date.now() - t0 > 45000) {
+          sessionStorage.removeItem(KEY);
+          waiting = false;
+          label("No sync service answered. Is the host side set up?", false);
+          return;
+        }
+        if (running) label(st.started > prevStarted ? "Syncing…" : "Waiting for the sync already running…", true);
+      }
+      sessionStorage.removeItem(KEY);
+      waiting = false;
+      label("The sync is taking long. Reload later.", false);
+    }
+
+    syncBtn.form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (waiting) return;
+      try {
+        const before = await getStatus();
+        const res = await fetch("/sync", {
+          method: "POST", credentials: "same-origin", headers: { Accept: "application/json" },
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        sessionStorage.setItem(KEY, String(before.started));
+        waitFor(before.started);
+      } catch {
+        label("Could not request a sync", false);
+      }
+    });
+
+    // A reload or navigation while waiting picks the wait back up.
+    const saved = sessionStorage.getItem(KEY);
+    if (saved !== null) waitFor(Number(saved));
+  }
 
   // Clicking anywhere on a row opens it (links inside the row keep their own target).
   document.addEventListener("click", (e) => {
