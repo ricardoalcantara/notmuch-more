@@ -15,6 +15,16 @@ syncs your mail.
   image with notmuch 0.39. Server-rendered pages, one small JS file, dark mode
   by default.
 
+![notmuch-more on a desktop: folders and tags, the thread list, and an HTML newsletter in the sandboxed reader](assets/screenshot-desktop.png)
+
+<p align="center">
+  <img src="assets/screenshot-phone-list.png" width="260" alt="Thread list on a phone">
+  &nbsp;
+  <img src="assets/screenshot-phone.png" width="260" alt="Reading an HTML mail on a phone">
+</p>
+
+<sub>Screenshots use the test mail from <code>make fixtures</code>.</sub>
+
 ## Quick start
 
 You need a Maildir that notmuch has already indexed, with the index in
@@ -136,9 +146,14 @@ milliseconds.
 
 ## Deploy
 
-The image is built by GitHub Actions and published as
-`ghcr.io/ricardoalcantara/notmuch-more` (`latest` from `main`, plus a short-SHA
-tag and semver tags for `v*` releases). It is `linux/amd64`.
+The image is built by GitHub Actions when a version tag is pushed, and
+published as `ghcr.io/ricardoalcantara/notmuch-more` with tags `1.2.3`, `1.2`,
+`latest` and a short SHA. Pushes to `main` build nothing. It is
+`linux/amd64`. To release:
+
+```sh
+git tag v1.2.3 && git push origin v1.2.3
+```
 
 The app only reads the index: something else must keep the Maildir synced and
 run `notmuch new` (for example an mbsync + notmuch container on a timer).
