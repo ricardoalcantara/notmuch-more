@@ -1,0 +1,8 @@
+# Read-only config for the web UI. Another process (e.g. a sync job running
+# notmuch new) is the only writer of the index.
+[database]
+path=/mail
+[search]
+exclude_tags=
+[maildir]
+synchronize_flags=false

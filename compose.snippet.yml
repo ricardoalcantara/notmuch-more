@@ -1,0 +1,28 @@
+# A hardened service block for docker-compose.yml. The Maildir (with its
+# .notmuch index) is kept up to date by another service; this one only reads.
+services:
+  web:
+    image: ghcr.io/ricardoalcantara/notmuch-more:latest
+    # build: ./web            # or build from a checkout of this repo
+    container_name: notmuch-more
+    restart: unless-stopped
+    user: "1000:1000"         # owner of the mail files
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 512m
+    environment:
+      TZ: UTC
+      # Only this Host is accepted (blocks DNS rebinding); also used in CSP.
+      MAILVIEW_ORIGIN: http://YOUR_LAN_IP:8090
+    env_file:
+      - path: ./notmuch-more.env   # optional MAILVIEW_USER / MAILVIEW_PASSWORD
+        required: false
+    ports: ["YOUR_LAN_IP:8090:8080"]   # LAN only
+    networks: [web]
+    volumes: ["./mail:/mail:ro"]       # Maildir root containing .notmuch
+
+networks:
+  web: {}

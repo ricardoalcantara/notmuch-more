@@ -1,0 +1,35 @@
+{{define "list"}}
+<div class="min-h-0 flex-1 overflow-y-auto">
+  {{if .Error}}
+  <div role="alert" class="m-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">{{.Error}}</div>
+  {{else if not .Rows}}
+  <p class="p-6 text-sm text-zinc-500">No threads match this search.</p>
+  {{end}}
+  <ul id="rows" class="divide-y divide-zinc-100 dark:divide-zinc-800/80">{{template "rows" .}}</ul>
+  {{template "pager" .}}
+</div>
+{{end}}
+
+{{define "rows"}}{{range .Rows}}
+<li class="row{{if .Selected}} sel{{end}}">
+  <div class="flex items-center gap-2 text-[13px]">
+    <span class="min-w-0 flex-1 truncate text-zinc-600 dark:text-zinc-400">{{range $i, $a := .Authors}}{{if $i}}, {{end}}<a href="{{$a.Href}}" title="Search {{$a.Query}}" class="hover:text-sky-600 hover:underline dark:hover:text-sky-400">{{$a.Text}}</a>{{end}}</span>
+    {{if .Attachment}}<svg viewBox="0 0 24 24" class="size-3.5 shrink-0 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-label="Has attachments"><path d="m21.4 11.1-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg>{{end}}
+    <time class="shrink-0 text-xs text-zinc-500 tabular-nums" title="{{.DateFull}}">{{.Date}}</time>
+  </div>
+  <a class="open mt-0.5 flex items-center gap-2 text-sm font-medium outline-none" href="{{.Href}}">
+    <span class="truncate">{{.Subject}}</span>
+    {{if .Count}}<span class="shrink-0 rounded-full bg-zinc-200 px-1.5 text-[11px] font-semibold text-zinc-600 tabular-nums dark:bg-zinc-800 dark:text-zinc-300">{{.Count}}</span>{{end}}
+  </a>
+  {{if or .Account .Tags}}<div class="mt-1 flex flex-wrap gap-1">{{if .Account}}<span class="pill {{.AccountClass}}">{{.Account}}</span>{{end}}{{range .Tags}}<span class="pill">{{.}}</span>{{end}}</div>{{end}}
+</li>
+{{end}}{{end}}
+
+{{define "pager"}}
+<nav id="pager" class="flex items-center justify-between gap-2 px-3 py-3 text-sm">
+  {{if .NewestHref}}<a href="{{.NewestHref}}" class="btn">← Newest</a>{{else}}<span></span>{{end}}
+  {{if .OlderHref}}<a id="older" href="{{.OlderHref}}" class="btn">Older →</a>{{end}}
+</nav>
+{{end}}
+
+{{define "partial"}}<ul id="rows">{{template "rows" .}}</ul>{{template "pager" .}}{{end}}

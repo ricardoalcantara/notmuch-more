@@ -1,0 +1,7 @@
+/bin/
+/dev/
+/.superpowers/
+/internal/web/static/app.css
+/notmuch-more
+.env
+/docs/

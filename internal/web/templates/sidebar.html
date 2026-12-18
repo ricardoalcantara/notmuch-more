@@ -1,0 +1,22 @@
+{{define "sidebar"}}{{with .}}
+<nav class="space-y-5 p-3 text-sm" aria-label="Mailboxes">
+  <div>
+    <h2 class="nav-h">{{if .Accounts}}Accounts{{else}}Mail{{end}}</h2>
+    <ul>{{range .Accounts}}{{template "navitem" .}}{{end}}{{template "navitem" .Attachments}}</ul>
+  </div>
+  {{range .Folders}}
+  <div>
+    <h2 class="nav-h">Folders · {{.Title}}</h2>
+    <ul>{{range .Items}}{{template "navitem" .}}{{end}}</ul>
+  </div>
+  {{end}}
+  {{if .Tags}}
+  <div>
+    <h2 class="nav-h">Tags</h2>
+    <ul>{{range .Tags}}{{template "navitem" .}}{{end}}</ul>
+  </div>
+  {{end}}
+</nav>
+{{end}}{{end}}
+
+{{define "navitem"}}<li><a href="{{.Href}}" title="{{.Query}}" class="nav-item{{if .Active}} nav-active{{end}}"><span class="truncate">{{.Label}}</span><span class="nav-count">{{num .Count}}</span></a></li>{{end}}
