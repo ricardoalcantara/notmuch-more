@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -104,10 +105,15 @@ func (c *countingWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
+// env is the child's whole environment: a fixed base plus NOTMUCH_*
+// settings (NOTMUCH_CONFIG, NOTMUCH_PROFILE, the SSH wrapper's
+// NOTMUCH_SSH_*). Nothing else, credentials included, is passed on.
 func (c *CLI) env() []string {
 	env := []string{"PATH=/usr/local/bin:/usr/bin:/bin", "HOME=/tmp", "LC_ALL=C.UTF-8"}
-	if v := os.Getenv("NOTMUCH_CONFIG"); v != "" {
-		env = append(env, "NOTMUCH_CONFIG="+v)
+	for _, kv := range os.Environ() {
+		if strings.HasPrefix(kv, "NOTMUCH_") {
+			env = append(env, kv)
+		}
 	}
 	return env
 }

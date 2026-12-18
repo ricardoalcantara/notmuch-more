@@ -164,3 +164,18 @@ printf 'Error: something else\nQuery string was: modified reopen() database lock
 		t.Errorf("err = %v calls = %s: query echo treated as busy", err, calls(t, dir))
 	}
 }
+
+// NOTMUCH_* settings (config, profile, the SSH wrapper's host) reach the
+// child; nothing else from the app's environment does.
+func TestRunnerPassesNotmuchEnv(t *testing.T) {
+	t.Setenv("NOTMUCH_SSH_HOST", "user@box")
+	t.Setenv("MAILVIEW_PASSWORD", "hunter2")
+	bin, _ := fakeBin(t, `printf '%s|%s' "$NOTMUCH_SSH_HOST" "$MAILVIEW_PASSWORD"`)
+	out, err := NewCLI(bin, 1).Run(context.Background(), []string{"count", "--", "*"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(out) != "user@box|" {
+		t.Errorf("child env = %q", out)
+	}
+}

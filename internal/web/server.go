@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -44,13 +45,24 @@ func LoadConfig() Config {
 	return Config{
 		Addr:        get("MAILVIEW_ADDR", ":8080"),
 		MailRoot:    get("MAILVIEW_MAILROOT", "/mail"),
-		NotmuchBin:  get("MAILVIEW_NOTMUCH", "notmuch"),
+		NotmuchBin:  absIfPath(get("MAILVIEW_NOTMUCH", "notmuch")),
 		Origin:      strings.TrimRight(os.Getenv("MAILVIEW_ORIGIN"), "/"),
 		Hosts:       splitList(os.Getenv("MAILVIEW_HOSTS")),
 		AccountTags: splitList(os.Getenv("MAILVIEW_ACCOUNT_TAGS")),
 		User:        os.Getenv("MAILVIEW_USER"),
 		Password:    os.Getenv("MAILVIEW_PASSWORD"),
 	}
+}
+
+// absIfPath makes a relative path absolute (notmuch runs with "/" as its
+// working directory); a bare command name is left for PATH lookup.
+func absIfPath(p string) string {
+	if strings.ContainsRune(p, '/') && !filepath.IsAbs(p) {
+		if abs, err := filepath.Abs(p); err == nil {
+			return abs
+		}
+	}
+	return p
 }
 
 func splitList(v string) []string {

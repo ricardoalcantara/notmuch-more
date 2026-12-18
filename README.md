@@ -54,6 +54,7 @@ to try again in a moment.
 
 ```sh
 make css build     # downloads pinned Tailwind into bin/, builds ./notmuch-more
+make dev           # build and run with the settings in .env
 make test          # unit tests (no notmuch needed)
 make image         # docker build -t notmuch-more:dev .
 ```
@@ -62,6 +63,10 @@ The Docker build runs the tests, then builds a static binary. The runtime
 image is `debian:trixie-slim` with notmuch 0.39.
 
 ## Configuration (environment)
+
+Settings are environment variables. For local runs, copy `.env.example` to
+`.env` (git-ignored) and use `make dev`, which loads it. Docker Compose can
+read the same file with `env_file:`.
 
 | Variable            | Default    | Meaning |
 |---------------------|------------|---------|
@@ -103,6 +108,9 @@ Copy the Maildir into `dev/mail`, then run `scripts/dev-index.sh` and
 another machine over SSH, optionally inside a container (`docker exec`). It
 allows only `search`, `show` and `count`, single-quotes every argument for the
 remote shell, and reuses one SSH connection.
+
+Set it up in `.env` (the last block of `.env.example`) and run `make dev`, or
+by hand:
 
 ```sh
 export NOTMUCH_SSH_HOST=user@mailserver        # required
@@ -159,6 +167,9 @@ context and out of git (`.dockerignore` and `.gitignore` already exclude
 - **Read-only.** `/mail` is mounted `:ro`. The container runs `read_only`, with
   `tmpfs /tmp`, `cap_drop: ALL`, `no-new-privileges` and uid 1000. The app only
   runs `notmuch search|show|count`. Your sync job (`notmuch new`) stays the only writer of the index.
+- **Child environment.** notmuch runs with a minimal environment: only
+  `NOTMUCH_*` variables are passed on, never credentials such as
+  `MAILVIEW_PASSWORD`.
 - **Queries.** Each query is a single argv element after `--`, limited to 1000
   bytes, with no newlines. Thread IDs, part numbers and message IDs
   (base64url in URLs) are validated. Every call has a 10 s timeout (120 s for

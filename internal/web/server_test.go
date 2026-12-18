@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -210,5 +211,18 @@ func TestLoadConfigHosts(t *testing.T) {
 	t.Setenv("MAILVIEW_HOSTS", " mail.lan, nas.local ,")
 	if got := LoadConfig().Hosts; len(got) != 2 || got[0] != "mail.lan" || got[1] != "nas.local" {
 		t.Errorf("hosts = %q", got)
+	}
+}
+
+// A relative notmuch path (e.g. from .env) is made absolute, since notmuch
+// runs with "/" as its working directory.
+func TestLoadConfigRelativeNotmuch(t *testing.T) {
+	t.Setenv("MAILVIEW_NOTMUCH", "scripts/notmuch-ssh.sh")
+	if got := LoadConfig().NotmuchBin; !filepath.IsAbs(got) || !strings.HasSuffix(got, "/scripts/notmuch-ssh.sh") {
+		t.Errorf("bin = %q", got)
+	}
+	t.Setenv("MAILVIEW_NOTMUCH", "notmuch")
+	if got := LoadConfig().NotmuchBin; got != "notmuch" {
+		t.Errorf("bare name changed: %q", got)
 	}
 }

@@ -3,7 +3,12 @@ TAILWIND_SHA256  := e47695cee3f0d90623a91f3939b08bdee610eb5ad99340adff9d4145b284
 TAILWIND         := bin/tailwindcss-$(TAILWIND_VERSION)
 IMAGE            ?= notmuch-more:dev
 
-.PHONY: all css build test vet image runtime-image fixtures dev-index run clean
+# Local settings for `make dev` (see .env.example). Only the keys in .env are
+# exported, so its values reach the binary and the SSH wrapper.
+-include .env
+export $(shell sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' .env 2>/dev/null)
+
+.PHONY: all css build dev test vet image runtime-image fixtures dev-index run clean
 
 all: css build
 
@@ -18,6 +23,10 @@ css: $(TAILWIND)
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o notmuch-more ./cmd/notmuch-more
+
+# Build and run the binary with the settings from .env.
+dev: css build
+	./notmuch-more
 
 test:
 	go test ./...
