@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -127,6 +128,30 @@ var inlineImageTypes = map[string]bool{"image/png": true, "image/jpeg": true, "i
 
 var charsetRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,39}$`)
 
+// typeAliases maps old or non-standard names to the real type.
+var typeAliases = map[string]string{"image/pjpeg": "image/jpeg", "image/jpg": "image/jpeg", "image/x-png": "image/png"}
+
+// byExtension is used only for generic binary parts, and only for types
+// that are served when the bytes match: never text, HTML or SVG.
+var byExtension = map[string]string{".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
+	".gif": "image/gif", ".webp": "image/webp", ".pdf": "application/pdf"}
+
+// partType is a part's declared type, cleaned up: lower case, aliases
+// resolved, and generic binary types narrowed by the file extension.
+func partType(declared, filename string) string {
+	ct := strings.ToLower(strings.TrimSpace(declared))
+	if t, ok := typeAliases[ct]; ok {
+		return t
+	}
+	switch ct {
+	case "", "application/octet-stream", "binary/octet-stream", "application/x-download", "application/force-download":
+		if t, ok := byExtension[strings.ToLower(filepath.Ext(filename))]; ok {
+			return t
+		}
+	}
+	return ct
+}
+
 // viewable reports whether an attachment of the declared type may open in
 // the browser. The bytes are checked again when it is served (viewType).
 func viewable(declared string) bool {
@@ -190,13 +215,14 @@ func (s *Server) servePart(w http.ResponseWriter, r *http.Request, view bool) {
 		name = "message-" + strconv.Itoa(part) + ".eml"
 	}
 	name = mail.SanitizeFilename(name, "part-"+strconv.Itoa(part)+".bin")
+	pt := partType(ct, p.Filename)
 	sw := &sniffWriter{w: w, decide: func(head []byte) (string, string) {
 		if view {
-			if t := viewType(ct, p.Charset, head); t != "" {
+			if t := viewType(pt, p.Charset, head); t != "" {
 				return t, mail.InlineDisposition(name)
 			}
-		} else if inlineImageTypes[ct] && http.DetectContentType(head) == ct {
-			return ct, mail.ContentDisposition(name)
+		} else if inlineImageTypes[pt] && http.DetectContentType(head) == pt {
+			return pt, mail.ContentDisposition(name)
 		}
 		return "application/octet-stream", mail.ContentDisposition(name)
 	}}

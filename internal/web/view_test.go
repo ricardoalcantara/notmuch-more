@@ -19,7 +19,10 @@ const viewMessage = `[[[{"id": "view@x", "match": true, "filename": ["/mail/x"],
    {"id": 7, "content-type": "text/html", "content-disposition": "attachment", "filename": "x.html", "content-length": 50},
    {"id": 8, "content-type": "image/svg+xml", "content-disposition": "attachment", "filename": "x.svg", "content-length": 50},
    {"id": 9, "content-type": "image/png", "content-disposition": "attachment", "filename": "p.png", "content-length": 50},
-   {"id": 10, "content-type": "text/plain", "content-charset": "x\"; evil", "content-disposition": "attachment", "filename": "n.txt", "content-length": 50}]}]}, []]]]`
+   {"id": 10, "content-type": "text/plain", "content-charset": "x\"; evil", "content-disposition": "attachment", "filename": "n.txt", "content-length": 50},
+   {"id": 11, "content-type": "image/pjpeg", "content-disposition": "attachment", "filename": "old.jpg", "content-length": 50},
+   {"id": 12, "content-type": "application/octet-stream", "content-disposition": "attachment", "filename": "photo.PNG", "content-length": 50},
+   {"id": 13, "content-type": "application/octet-stream", "content-disposition": "attachment", "filename": "page.html", "content-length": 50}]}]}, []]]]`
 
 func viewServer(t *testing.T, stream []byte) *Server {
 	f := &fakeNM{threads: 1, stream: stream, show: map[string][]byte{
@@ -168,6 +171,37 @@ func TestReaderForwardedAttachments(t *testing.T) {
 	for _, want := range []string{`href="/view/` + enc + `/6"`, "report.pdf", "older thing", "the oldest text"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("reader missing %q", want)
+		}
+	}
+}
+
+// Old mailers name JPEG "image/pjpeg"; phones send photos as
+// application/octet-stream. Both open when the bytes really are the image.
+func TestViewImageAliasesAndOctetStream(t *testing.T) {
+	s := viewServer(t, pngData(t))
+	if rec := do(s.Handler(), "GET", viewPath("12")); rec.Header().Get("Content-Type") != "image/png" ||
+		!strings.HasPrefix(rec.Header().Get("Content-Disposition"), "inline;") {
+		t.Errorf("octet-stream photo.PNG: %v", rec.Header())
+	}
+	// pjpeg declared, but PNG bytes: the bytes don't match, so download.
+	if rec := do(s.Handler(), "GET", viewPath("11")); rec.Header().Get("Content-Type") != "application/octet-stream" {
+		t.Errorf("mismatched pjpeg: %v", rec.Header())
+	}
+	jpeg := []byte("\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00")
+	s = viewServer(t, jpeg)
+	if rec := do(s.Handler(), "GET", viewPath("11")); rec.Header().Get("Content-Type") != "image/jpeg" {
+		t.Errorf("pjpeg: %v", rec.Header())
+	}
+	// An extension never makes HTML viewable.
+	s = viewServer(t, []byte("<html><script>alert(1)</script>"))
+	if rec := do(s.Handler(), "GET", viewPath("13")); rec.Header().Get("Content-Type") != "application/octet-stream" ||
+		!strings.HasPrefix(rec.Header().Get("Content-Disposition"), "attachment;") {
+		t.Errorf("octet-stream page.html: %v", rec.Header())
+	}
+	body := do(s.Handler(), "GET", "/?t=0000000000000001").Body.String()
+	for part, want := range map[string]bool{"11": true, "12": true, "13": false} {
+		if got := strings.Contains(body, `href="`+viewPath(part)+`"`); got != want {
+			t.Errorf("reader view link for part %s = %v, want %v", part, got, want)
 		}
 	}
 }

@@ -296,7 +296,7 @@ func attViews(enc string, atts []mail.Attachment) []attView {
 			Type: a.Type, Size: mail.HumanSize(a.Size),
 			Href: "/part/" + enc + "/" + strconv.Itoa(a.Part),
 		}
-		if viewable(a.Type) {
+		if viewable(partType(a.Type, a.Name)) {
 			av.ViewHref = "/view/" + enc + "/" + strconv.Itoa(a.Part)
 		}
 		out = append(out, av)
