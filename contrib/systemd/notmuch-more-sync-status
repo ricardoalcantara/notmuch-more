@@ -1,25 +1,28 @@
 #!/bin/sh
-# Host side of notmuch-more's Sync button. Your mail-sync service calls it
-# (see notmuch-more-sync.conf) so the web page knows when a sync starts and
-# ends.
-#   start: take the request (delete it), record the start time
+# Host side of notmuch-more's Sync button: records when your mail sync
+# starts and ends, so the web page can wait for it. Called by the sync
+# service's drop-in (notmuch-more-sync.conf), as the owner of SYNC_DIR,
+# never as root: the container can write to that directory.
+#   start: record the start time
 #   stop:  record the end time and systemd's $SERVICE_RESULT
 # usage: notmuch-more-sync-status start|stop SYNC_DIR
 set -eu
-cmd=$1 dir=$2
+cmd=${1:-} dir=${2:-}
 st=$dir/status
-get() { sed -n "s/^$1=//p" "$st" 2>/dev/null | head -n 1; }
+# Only plain numbers and result words are carried over.
+get() { sed -n "s/^$1=\([0-9a-z-]\{1,32\}\)\$/\1/p" "$st" 2>/dev/null | head -n 1; }
 put() {
 	umask 022
-	printf 'started=%s\nfinished=%s\nresult=%s\n' "$1" "$2" "$3" >"$st.tmp"
-	mv -f "$st.tmp" "$st"
+	tmp=$(mktemp "$dir/.status.XXXXXX")
+	printf 'started=%s\nfinished=%s\nresult=%s\n' "$1" "$2" "$3" >"$tmp"
+	mv -f "$tmp" "$st"
 }
 case $cmd in
-start)
-	rm -f "$dir/request"
-	put "$(date +%s)" "$(get finished)" "$(get result)"
+start) put "$(date +%s)" "$(get finished)" "$(get result)" ;;
+stop)
+	result=$(printf '%s' "${SERVICE_RESULT:-unknown}" | tr -cd 'a-z0-9-' | cut -c1-32)
+	put "$(get started)" "$(date +%s)" "${result:-unknown}"
 	;;
-stop) put "$(get started)" "$(date +%s)" "${SERVICE_RESULT:-unknown}" ;;
 *)
 	echo "usage: $0 start|stop SYNC_DIR" >&2
 	exit 2

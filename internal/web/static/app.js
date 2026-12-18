@@ -103,6 +103,13 @@
           label("No sync service answered. Is the host side set up?", false);
           return;
         }
+        if (!st.pending && !running && st.started <= prevStarted && Date.now() - t0 > 45000) {
+          // Taken, but no sync was recorded: the host's status step failed.
+          sessionStorage.removeItem(KEY);
+          waiting = false;
+          label("The request was taken but no sync was reported", false);
+          return;
+        }
         if (running) label(st.started > prevStarted ? "Syncing…" : "Waiting for the sync already running…", true);
       }
       sessionStorage.removeItem(KEY);

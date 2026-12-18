@@ -89,7 +89,9 @@ func TestSyncPostRejectsCrossOrigin(t *testing.T) {
 	}
 }
 
-func TestSyncPostRateLimited(t *testing.T) {
+// While a request waits for the host, more clicks don't rewrite it; once
+// the host has taken it, the next click is a new request at once.
+func TestSyncPostOneRequestAtATime(t *testing.T) {
 	s, dir := newSyncServer(t)
 	do(s.Handler(), "POST", "/sync", sameOrigin, wantJSON)
 	s.now = func() time.Time { return time.Unix(1800000005, 0) }
@@ -97,15 +99,14 @@ func TestSyncPostRateLimited(t *testing.T) {
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("second POST = %d", rec.Code)
 	}
-	if st := readStatus(t, rec.Body.String()); st.Requested != 1800000000 {
-		t.Errorf("second POST within 10 s re-requested: %+v", st)
+	if st := readStatus(t, rec.Body.String()); st.Requested != 1800000000 || !st.Pending {
+		t.Errorf("pending request rewritten: %+v", st)
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "request")); string(b) != "requested=1800000000\n" {
-		t.Errorf("request file rewritten: %q", b)
-	}
-	s.now = func() time.Time { return time.Unix(1800000011, 0) }
-	if st := readStatus(t, do(s.Handler(), "POST", "/sync", sameOrigin, wantJSON).Body.String()); st.Requested != 1800000011 {
-		t.Errorf("POST after 10 s not accepted: %+v", st)
+	// The host takes the request (a fast sync); a click 2 s later must count.
+	os.Remove(filepath.Join(dir, "request"))
+	s.now = func() time.Time { return time.Unix(1800000007, 0) }
+	if st := readStatus(t, do(s.Handler(), "POST", "/sync", sameOrigin, wantJSON).Body.String()); st.Requested != 1800000007 || !st.Pending {
+		t.Errorf("click after the host took the request was dropped: %+v", st)
 	}
 }
 

@@ -171,12 +171,13 @@ the **Sync** button leaves a note for the host, which runs the sync it
 already has.
 
 1. You click **Sync**. The app writes `request` into `MAILVIEW_SYNC_DIR`
-   (at most once every 10 seconds, and only from its own pages).
+   (only from its own pages, and not again while one is still waiting).
 2. A systemd path unit on the host sees the file and starts your mail-sync
    service: the same one your timer runs, so two syncs never overlap. A
    click during a sync is kept and runs right after it.
 3. A drop-in on that service deletes `request` when the sync starts and
-   writes `status` (`started=`, `finished=`, `result=`) when it ends.
+   writes `status` (`started=`, `finished=`, `result=`). It writes as the
+   directory's owner, not root, because the container can write there.
 4. The page checks `/sync/status` every 2 seconds and reloads once a sync
    that started after your click has finished. The button's tooltip shows
    the last sync ("Synced 4 min ago", "Last sync failed, 2 h ago").
@@ -186,7 +187,7 @@ Set it up on the host (adjust the paths and the service name):
 ```sh
 mkdir -p /var/lib/notmuch-more/sync
 chown 1000:1000 /var/lib/notmuch-more/sync     # the container's user writes the request
-install -m 755 contrib/systemd/notmuch-more-sync-status /usr/local/libexec/
+install -D -m 755 contrib/systemd/notmuch-more-sync-status /usr/local/libexec/notmuch-more-sync-status
 mkdir -p /etc/systemd/system/mail-sync.service.d
 cp contrib/systemd/notmuch-more-sync.conf /etc/systemd/system/mail-sync.service.d/
 cp contrib/systemd/notmuch-more-sync.path /etc/systemd/system/

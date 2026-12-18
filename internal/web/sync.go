@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 )
 
 // The Sync button never runs anything itself. It only writes a request file
@@ -29,7 +28,6 @@ import (
 const (
 	syncRequestFile = "request"
 	syncStatusFile  = "status"
-	syncMinInterval = 10 * time.Second
 )
 
 // syncStatus is the JSON of /sync/status and of POST /sync.
@@ -43,8 +41,7 @@ type syncStatus struct {
 }
 
 type syncState struct {
-	mu   sync.Mutex
-	last time.Time // last request written by this process
+	mu sync.Mutex // one request write at a time
 }
 
 var syncResultRe = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
@@ -167,12 +164,13 @@ func (s *Server) handleSyncPost(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, safeBack(r.PostFormValue("back")), http.StatusSeeOther)
 }
 
-// requestSync writes the request file, at most once per syncMinInterval.
+// requestSync writes the request file unless one is still waiting for the
+// host, so clicks never queue more than one sync.
 func (s *Server) requestSync() error {
 	s.sync.mu.Lock()
 	defer s.sync.mu.Unlock()
 	now := s.now()
-	if !s.sync.last.IsZero() && now.Sub(s.sync.last) < syncMinInterval {
+	if _, err := os.Lstat(filepath.Join(s.cfg.SyncDir, syncRequestFile)); err == nil {
 		return nil
 	}
 	tmp, err := os.CreateTemp(s.cfg.SyncDir, ".request-*")
@@ -193,7 +191,6 @@ func (s *Server) requestSync() error {
 		os.Remove(tmp.Name())
 		return err
 	}
-	s.sync.last = now
 	return nil
 }
 
