@@ -171,6 +171,13 @@ replace `image:` with `build: ./web`.
 Bind the port to a LAN address only, and set `MAILVIEW_ORIGIN` to the URL you
 open, so requests for any other Host are refused.
 
+### Behind a reverse proxy
+
+To serve it as `https://mail.example.org` through a proxy that terminates TLS
+(Traefik, Caddy, nginx), point the proxy at the container's plain-HTTP port
+and set `MAILVIEW_ORIGIN=https://mail.example.org`. The app then accepts only
+that Host, and uses that origin for the mail frame's CSP and signed URLs.
+
 ### Optional auth
 
 Put `MAILVIEW_USER=` and `MAILVIEW_PASSWORD=` in an env file next to the

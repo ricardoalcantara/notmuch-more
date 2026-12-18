@@ -243,7 +243,9 @@ func (s *Server) hostAllowed(host string) bool {
 		if err != nil {
 			return false
 		}
-		return name == strings.ToLower(o.Hostname()) && portOf(req.Port(), "http") == portOf(o.Port(), o.Scheme)
+		// A Host without a port means the default port of the scheme the
+		// browser used, which a TLS-terminating proxy hides from us.
+		return name == strings.ToLower(o.Hostname()) && (req.Port() == "" || req.Port() == portOf(o.Port(), o.Scheme))
 	}
 	if name == "localhost" || net.ParseIP(name) != nil {
 		return true

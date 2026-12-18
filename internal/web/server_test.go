@@ -186,6 +186,22 @@ func TestHostPinnedToOrigin(t *testing.T) {
 	}
 }
 
+// Behind a TLS-terminating proxy the app sees plain HTTP with
+// "Host: mail.example.org" (no port) for an https:// origin.
+func TestHostPinnedToHTTPSOriginBehindProxy(t *testing.T) {
+	s := newTestServer(t, Config{Origin: "https://mail.example.org"}, nil)
+	s.handle("GET /test-page", kindPage, okHandler)
+	h := s.Handler()
+	for host, want := range map[string]int{
+		"mail.example.org": 200, "mail.example.org:443": 200, "MAIL.example.org": 200,
+		"mail.example.org:8443": 400, "mail.example.org:80": 400, "evil.example": 400,
+	} {
+		if rec := do(h, "GET", "/test-page", func(r *http.Request) { r.Host = host }); rec.Code != want {
+			t.Errorf("host %q: code %d, want %d", host, rec.Code, want)
+		}
+	}
+}
+
 // Without MAILVIEW_ORIGIN, names need MAILVIEW_HOSTS; IP literals and
 // localhost are always fine.
 func TestHostNamesNeedAllowlist(t *testing.T) {
